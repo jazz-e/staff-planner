@@ -1,55 +1,51 @@
-import { useEffect } from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-import { HOME } from "@/constants/testIds";
+import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Toaster } from "@/components/ui/sonner";
+import { isManager, SessionProvider, useSession } from "@/context/Session";
+import { AppShell } from "@/components/AppShell";
+import PersonPicker from "@/pages/PersonPicker";
+import HomePage from "@/pages/Home";
+import MyAvailability from "@/pages/MyAvailability";
+import MyRota from "@/pages/MyRota";
+import Planner from "@/pages/Planner";
+import Coverage from "@/pages/Coverage";
+import Publish from "@/pages/Publish";
+import Admin from "@/pages/Admin";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+const Guard = ({ allow, children }) => {
+  const { person } = useSession();
+  return allow(person) ? children : <Navigate to="/" replace />;
+};
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
+const Root = () => {
+  const { ready, person } = useSession();
+  if (!ready) return <div className="p-8 text-slate-500" data-testid="app-loading">Loading…</div>;
+  if (!person) return <PersonPicker />;
   return (
-    // The marker attribute below lets the platform probe detect the stock splash — remove it with this page
-    <div data-emergent-splash>
-      <header className="App-header">
-        <a
-          data-testid={HOME.emergentLink}
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route index element={<HomePage />} />
+        <Route path="availability" element={<MyAvailability />} />
+        <Route path="rota" element={<MyRota />} />
+        <Route path="planner" element={<Guard allow={isManager}><Planner /></Guard>} />
+        <Route path="coverage" element={<Guard allow={isManager}><Coverage /></Guard>} />
+        <Route path="publish" element={<Guard allow={isManager}><Publish /></Guard>} />
+        <Route path="admin" element={<Guard allow={(p) => p.role === "admin"}><Admin /></Guard>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
   );
 };
 
 function App() {
   return (
     <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+      <SessionProvider>
+        <HashRouter>
+          <Root />
+        </HashRouter>
+        <Toaster position="top-right" richColors />
+      </SessionProvider>
     </div>
   );
 }

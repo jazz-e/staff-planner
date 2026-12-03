@@ -1,0 +1,184 @@
+{
+  "name": "Shift Planner",
+  "description": "Multi-site college staff availability and weekly rota ops platform; College managers, site coordinators, and further education staff on desktop, tablet, and mobile",
+  "build_now": "Deliver role-based switcher (Admin, Creator, Staff), Weekly Planner matrix (sites x AM/PM x Mon-Sun) with slide-over assignment drawer, My Availability AM/PM weekly submission, My Rota view, and Coverage Dashboard with Publish & Review.",
+  "tokens": {
+    "colors": {
+      "primary": "#0f766e",
+      "on-primary": "#ffffff",
+      "primary-container": "#f0fdfa",
+      "on-primary-container": "#115e59",
+      "background": "#f8fafc",
+      "surface": "#ffffff",
+      "surface-container": "#f1f5f9",
+      "on-surface": "#0f172a",
+      "on-surface-variant": "#475569",
+      "outline": "#94a3b8",
+      "outline-variant": "#e2e8f0",
+      "error": "#b91c1c",
+      "on-error": "#ffffff",
+      "error-container": "#fef2f2",
+      "on-error-container": "#991b1b",
+      "success-container": "#f0fdf4",
+      "on-success-container": "#166534",
+      "warning-container": "#fffbeb",
+      "on-warning-container": "#92400e",
+      "info-container": "#f0f9ff",
+      "on-info-container": "#075985",
+      "chart-1": "#0f766e",
+      "chart-2": "#2563eb",
+      "chart-3": "#d97706",
+      "chart-4": "#7c3aed"
+    },
+    "typography": {
+      "headline-lg": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "24px",
+        "fontWeight": 600,
+        "lineHeight": 1.25
+      },
+      "headline-md": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "18px",
+        "fontWeight": 600,
+        "lineHeight": 1.35
+      },
+      "body-md": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "lineHeight": 1.5
+      },
+      "label-lg": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "14px",
+        "fontWeight": 500,
+        "lineHeight": 1.4
+      },
+      "label-md": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "12px",
+        "fontWeight": 500,
+        "lineHeight": 1.4
+      },
+      "number-lg": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "28px",
+        "fontWeight": 600,
+        "lineHeight": 1.2,
+        "fontFeature": "tnum"
+      }
+    },
+    "rounded": {
+      "sm": "4px",
+      "md": "8px",
+      "lg": "12px",
+      "full": "9999px"
+    },
+    "spacing": {
+      "base": "4px",
+      "sm": "8px",
+      "md": "16px",
+      "lg": "24px",
+      "xl": "32px",
+      "control": "44px",
+      "row": "48px",
+      "content-max": "1440px"
+    },
+    "components": {
+      "button-primary": {
+        "backgroundColor": "{colors.primary}",
+        "textColor": "{colors.on-primary}",
+        "rounded": "{rounded.md}",
+        "height": "{spacing.control}"
+      },
+      "button-secondary": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.on-surface}",
+        "rounded": "{rounded.md}",
+        "height": "{spacing.control}"
+      },
+      "input": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.on-surface}",
+        "rounded": "{rounded.md}",
+        "height": "{spacing.control}"
+      },
+      "nav-item-active": {
+        "backgroundColor": "{colors.primary-container}",
+        "textColor": "{colors.on-primary-container}",
+        "rounded": "{rounded.md}"
+      },
+      "table-header": {
+        "backgroundColor": "{colors.surface-container}",
+        "textColor": "{colors.on-surface-variant}",
+        "height": "44px"
+      },
+      "table-row": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.on-surface}",
+        "height": "{spacing.row}"
+      },
+      "badge-status": {
+        "backgroundColor": "{colors.success-container}",
+        "textColor": "{colors.on-success-container}",
+        "rounded": "{rounded.full}"
+      }
+    }
+  },
+  "guidelines": {
+    "overview": [
+      "Category: Education and Public Sector Operations; sub-category: Multi-campus college staff rota and shift planner.",
+      "Users and usage: Campus creators/rota managers, operations administrators, and academic support staff across 4 West Midlands college sites (Trinity Point, Whittingham Road, Coombs Wood, Shenstone); daily planner scheduling and weekly AM/PM availability recording on desktop, tablet, and mobile browsers (Tauri desktop ready).",
+      "What suits it: Clean high-legibility grid, dense tabular rota matrix with sticky headers, touch-friendly 44px minimum targets, instant week navigation, calm institutional teal palette, and strict WCAG 2.2 AA contrast.",
+      "Concept: The Master College Duty Board. Brand moment: The Role Switcher and weekly rota header showcasing campus badges, live publication status pill (Draft v0.x / Published v1.0), and Monday-Sunday week span.",
+      "User choices: UK locale conventions (Monday week start, Europe/London times AM 08:30-12:30 / PM 12:30-17:00, DD/MM/YYYY dates), 4 sites, persona switch without passwords, confirm dialogs for unpublishing/deletions, zero browser-only hacks.",
+      "This design is deliberate: its fonts, colours, flat surfaces, spacing and calm motion take precedence over generic visual defaults."
+    ],
+    "colors": [
+      "Deep Academic Teal (#0f766e, teal-700) paired with cool slate greys (#f8fafc to #0f172a) reflecting reliable institutional governance.",
+      "The primary teal marks primary actions, active navigation tabs, cell focus rings, and assigned confirmed shifts; slate neutrals structure the timetable grid.",
+      "Statuses: Covered (#166534 on #f0fdf4 with check icon), Gap (#991b1b on #fef2f2 with alert icon), Over (#92400e on #fffbeb with plus icon), Published (#075985 on #f0f9ff with badge), Draft (#475569 on #f1f5f9 with pencil icon). Availability statuses: Available (green), Unavailable (rose), Limited (amber)."
+    ],
+    "typography": [
+      "Plus Jakarta Sans from Google Fonts at 400, 500, and 600 for all work screens: clean geometric humanist sans-serif offering clarity in compact table cells and shift timetables.",
+      "Labels 12px in slate-600; shift counts, ratios (e.g. 1/1, 0/2), and dates in tabular figures with right-alignment or centered cell badges; campus short-codes (TP, WR, CW, SH) left-aligned in bold pills; sentence case throughout."
+    ],
+    "layout": [
+      "Navigation: Top utility bar with College branding, active role badge (Admin / Creator / Staff), Person Picker dropdown, and Week Selector; horizontal secondary sub-navigation (Home, Weekly Planner, My Availability, My Rota, Coverage, Publish & Review, Administration).",
+      "Content up to 1440px with 24px gutters; sticky weekly date header row in planner; 48px slot rows (AM / PM per site); 16px card padding.",
+      "Breakpoints: desktop >=1024px with full matrix; tablet 768-1023px with horizontal scroll for days; mobile <768px with single-day selector tab or stacked daily agenda, drawer side-sheets opening full-screen with 44px tap targets."
+    ],
+    "elevation_and_depth": [
+      "Flat architecture: surfaces use 1px outline-variant (#e2e8f0) borders; soft layered shadow only on slide-over assignment drawer and modal dialogs."
+    ],
+    "shapes": [
+      "8px corners on buttons, select inputs, slot cards, and table borders; 12px on slide-over panels and modal dialogs; fully round for campus badges, availability tokens, and status pills."
+    ],
+    "components": [
+      "States: hover tints background with slate-100, active/selected slot shows 2px teal focus ring; disabled slots (e.g. past dates or unavailable staff) show dimmed cross-hatch or muted badge.",
+      "Planner Matrix: Site rows with short-code badge, subdivided into AM and PM rows; column days Mon-Sun; cells render ratio 'Assigned / Required' with status chip (Covered, Gap, Over) and avatar pills of booked staff.",
+      "Assignment Drawer: Slide-over right drawer opening on cell click, listing eligible staff grouped by Available, Limited (requires confirmation check), and already scheduled shift tally for that week.",
+      "My Availability Grid: 7-day Monday-Sunday interactive picker with AM and PM toggles (Available / Unavailable / Limited) plus inline slot notes; action bar with 'Copy Last Week', 'Clear Week', 'Save Draft', and 'Submit Availability'.",
+      "Signature components: (1) The Site x Period Matrix Cell with live coverage status, assigned avatar chips, and add button; (2) The Role Person Switcher bar in the app header; (3) The Publish & Audit Banner showing validation checklist, gap reasons log, and version stepper."
+    ],
+    "dos_and_donts": [
+      "Do: enforce 44px minimum touch targets for touchscreens and Tauri tablet operation; keep UK date formatting (DD/MM/YYYY) and 24h/12h times (08:30–12:30); show text + icon + colour for every status; confirm destructive actions (Unpublish, Reset, Delete).",
+      "Don't: use browser-dependent popups like window.alert or window.confirm; don't hide slot requirements; don't allow duplicate bookings for the same staff member in identical periods; don't use arbitrary gradients or low-contrast text."
+    ]
+  },
+  "screens": [
+    "In build order; screen 1 is the primary workspace after persona selection.",
+    "1. `/` Persona Switcher & Home: All roles; answers 'Which persona am I operating as and what is the status of week commencing 24/02/2025?'; displays current active user badge, quick switch between Admin (Richard Johnson), Creator (Sarah Jenkins), and Staff (David Patel), weekly status banner (Draft v0.3 / Published v1.0), urgent alert cards (3 unstaffed gaps, 2 unsubmitted availability), and role action shortcuts; main action 'Open Weekly Planner'.",
+    "2. `/planner` Weekly Planner: Creator & Admin; answers 'Are all 4 college sites covered for AM and PM across Mon-Sun, and who is assigned where?'; displays week switcher, site filters, 7-column date matrix by Site (Trinity Point, Whittingham Road, Coombs Wood, Shenstone) and Period (AM 08:30–12:30, PM 12:30–17:00), cell coverage chips, and right-hand staff assignment slide-over with availability vetting; main action 'Review & Publish Rota'.",
+    "3. `/availability` My Availability: Staff; answers 'When can I work next week across morning and afternoon shifts?'; displays Monday–Sunday AM/PM interactive cards, toggle buttons for Available / Limited / Unavailable, optional per-shift notes, previous week copy button, and submission audit trail; main action 'Submit Availability'.",
+    "4. `/rota` My Rota: Staff; answers 'Where and when am I scheduled to work this week?'; displays toggle between 'My Shifts' personal agenda and 'Full College Rota', published shifts with site location, period times, and site coordinator details, with print/PDF export; main action 'Export to PDF/Excel'.",
+    "5. `/coverage` Coverage & Audit Dashboard: Creator & Admin; answers 'Where are the staffing deficits, over allocations, and unused available staff?'; displays site-by-site coverage percentages, gap analysis table with required staffing numbers, list of unassigned available personnel, and shift equity distribution; main action 'Resolve Staff Gaps'.",
+    "6. `/publish` Publish & Version History: Creator & Admin; answers 'Is this rota ready for release and what changed from previous versions?'; displays pre-flight checks (gaps count, limited confirmations, missing availability), mandatory Gap Reason prompt if gaps exist, publication version timeline (v1.0, v1.1, v0.2 Draft), unpublish safeguard with confirmation modal; main action 'Publish Rota'.",
+    "7. `/admin` Administration & Settings: Admin; answers 'How are college campuses, staff records, coverage rules, and shift periods configured?'; displays site manager (Trinity Point, Whittingham Rd, Coombs Wood, Shenstone with codes & AM/PM required headcounts), staff directory with roles & default campus, shift period time config (08:30–12:30, 12:30–17:00), and weekend display toggle; main action 'Add Staff Member'."
+  ],
+  "first_run": [
+    "Demo data: 4 Halesowen College sites (Trinity Point [TP], Whittingham Road [WR], Coombs Wood [CW], Shenstone [SH]) with default 1 AM / 1 PM requirement; 12 staff profiles across Admin (Richard Johnson), Creators (Sarah Jenkins, Marcus Vance), and Support Staff (David Patel, Chloe Evans, Liam Wright, Aisha Khan, James Miller, Emma Taylor, Oliver Scott, Sophie Green, Ben Turner); 1 live week in Draft v0.3 with realistic mixed availability, 2 open gaps for demonstration, and 1 archived Published v1.0 week.",
+    "Person switcher prominently fixed in top header with quick demo role cards allowing instant switching without login credentials."
+  ]
+}
