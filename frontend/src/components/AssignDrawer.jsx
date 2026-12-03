@@ -75,7 +75,7 @@ export const AssignDrawer = ({ cell, data, onClose, onChanged, locked }) => {
     .filter((p) => p.active)
     .map((p) => ({ p, av: avOf(p.id) }))
     .filter(({ p, av }) => av && av.state === "submitted" && av.status !== "unavailable" && !here.some((a) => a.person_id === p.id));
-  const blocked = data.people.filter((p) => p.active).length - candidates.length - here.length;
+  const blocked = data.people.filter((p) => p.active && p.role === "staff" && !candidates.some((c) => c.p.id === p.id) && !here.some((a) => a.person_id === p.id)).length;
 
   const run = async (fn, msg) => {
     try {
@@ -123,7 +123,7 @@ export const AssignDrawer = ({ cell, data, onClose, onChanged, locked }) => {
             </ul>
           </div>
         ))}
-        <p className="mt-6 text-xs text-slate-500" data-testid="blocked-count">{blocked} other active people are unavailable or haven't submitted availability, so they can't be assigned.</p>
+        <p className="mt-6 text-xs text-slate-500" data-testid="blocked-count">{blocked} other active staff are unavailable or haven't submitted availability, so they can't be assigned.</p>
         <ConfirmDialog
           open={!!limitedAsk}
           onOpenChange={() => setLimitedAsk(null)}

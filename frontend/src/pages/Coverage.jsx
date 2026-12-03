@@ -22,11 +22,11 @@ const SlotList = ({ items, smap }) =>
   items.length ? (
     <ul className="divide-y">
       {items.map((c) => (
-        <li key={`${c.site_id}${c.work_date}${c.period}`} className="flex items-center justify-between gap-2 py-2 text-sm">
+        <li key={`${c.site_id}${c.work_date}${c.period}`} className="grid grid-cols-[1fr_8rem_3rem_5.5rem] items-center gap-2 py-2 text-sm">
           <span className="flex items-center gap-2"><SiteBadge site={smap[c.site_id]} />{smap[c.site_id]?.name}</span>
           <span className="tnum">{fmtDay(c.work_date)} {fmtDM(c.work_date)} {c.period}</span>
           <span className="tnum">{c.assigned}/{c.required}</span>
-          <CoverageChip status={c.status} />
+          <span><CoverageChip status={c.status} /></span>
         </li>
       ))}
     </ul>
@@ -39,7 +39,7 @@ export default function Coverage() {
   const cov = data.coverage;
   const smap = Object.fromEntries(data.sites.map((s) => [s.id, s]));
   const pmap = Object.fromEntries(data.people.map((p) => [p.id, p]));
-  const counts = data.people.filter((p) => p.active || cov.shift_counts[p.id]).map((p) => ({ p, n: cov.shift_counts[p.id] || 0 })).sort((a, b) => b.n - a.n || a.p.name.localeCompare(b.p.name));
+  const counts = data.people.filter((p) => (p.active && p.role === "staff") || cov.shift_counts[p.id]).map((p) => ({ p, n: cov.shift_counts[p.id] || 0 })).sort((a, b) => b.n - a.n || a.p.name.localeCompare(b.p.name));
 
   return (
     <div>

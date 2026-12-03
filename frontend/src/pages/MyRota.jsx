@@ -85,7 +85,7 @@ export default function MyRota() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-4">
             <RotaStatusPill rota={{ status: "published", version: data.version }} />
-            <span className="text-sm text-slate-600">Published by {data.published_by} on {fmtDateTime(data.published_on)}</span>
+            <span className="text-sm text-slate-600">{data.status !== "published" ? "Last published" : "Published"} by {data.published_by} on {fmtDateTime(data.published_on)}</span>
             <div className="ml-auto flex items-center gap-3">
               <Label htmlFor="full-rota" className="text-sm">My shifts</Label>
               <Switch id="full-rota" checked={full} onCheckedChange={setFull} data-testid="full-rota-toggle" />

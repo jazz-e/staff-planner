@@ -44,7 +44,7 @@ function App() {
         <HashRouter>
           <Root />
         </HashRouter>
-        <Toaster position="top-right" richColors />
+        <Toaster position="bottom-center" richColors />
       </SessionProvider>
     </div>
   );

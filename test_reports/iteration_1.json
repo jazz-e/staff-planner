@@ -1,0 +1,45 @@
+{
+  "summary": "First full E2E run (backend + frontend) of the Shift Planner staff rota app. Backend: 20/20 pytest pass (roles/403/401, people/sites/settings CRUD, availability draft/submit/past-skip/ownership, assignments create/409 double-book/400 unavailable+unsubmitted/428 limited/confirm, move, delete, overview vs planner counts, publish gap-reason gating, lock 409, v1->unpublish->change->v2 with change list, xlsx/pdf exports valid). Frontend: every requested flow tested via Playwright and passed - person picker grouping + role nav + switch person, staff availability (set/note/save draft/reload/submit confirm/clear confirm/copy last week/past disabled), planner (assign -> 1/1 Covered, Limited confirm dialog with note, Over status, 'Already booked at Trinity Point', move to another site, remove confirm, site/period/search filters), coverage dashboard matches planner, publish (button disabled until reason, Published v1, planner locked banner & no assign/remove buttons, unpublish confirm -> Draft v1, republish v2 with 'Removed: ...' change), Excel/PDF downloads, staff My Rota (my shifts, Full rota toggle, changes, 'being updated' banner when draft), admin add/edit role/deactivate (gone from picker), add/edit site incl. required numbers, settings weekends off hides Sat/Sun in planner + availability and AM 09:00 reflected. One backend bug found: 500 on invalid work_date.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/assignments", "issue": "Malformed work_date (e.g. 'not-a-date') returns 500 Internal Server Error: date.fromisoformat at server.py line ~409 is not wrapped. PATCH /api/assignments/{id} has the same problem at line ~432. Should return 400."},
+      {"endpoint": "POST /api/assignments", "issue": "No check that work_date is inside the visible dates. With show_weekends=false you can still assign Sat/Sun through the API, and those assignments still go into the publish snapshot and the change list even though the planner and coverage hide them."},
+      {"endpoint": "GET /api/people", "issue": "Public, no X-Person-Id needed: returns every person's email and notes. Acceptable in trial mode, but worth noting."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Planner AssignDrawer", "issues": ["Sonner toasts (top-right) sit on top of the drawer header and hide the site name and date after each assign. Consider moving toasts to bottom-right or bottom-center."]},
+      {"screen": "AssignDrawer blocked-count", "issues": ["'N other active people are unavailable or haven't submitted' counts admins and creators too (it showed 5 when only 1 staff member was unavailable), which is misleading."]},
+      {"screen": "Coverage dashboard", "issues": ["Gaps list columns (date / ratio) are not aligned between rows: they shift with the length of the site name. Use a fixed grid or table columns.", "'Shifts per person' includes Admin and Creators with 0 shifts. The planner staff filter also lists Admin and Creators."]},
+      {"screen": "My Rota (after unpublish)", "issues": ["The pill says 'Published · v2' while the amber banner says the rota is being updated. Small mixed message; consider 'Last published v2'."]},
+      {"screen": "Mobile header (390px)", "issues": ["The header (week picker, person chip, Switch person, nav) takes about 270px of vertical space before any content. Consider a more compact mobile header."]},
+      {"screen": "Seed data", "issues": ["Limited note 'Can only stay until 11:30' is used on PM slots as well (e.g. Emma Taylor Fri PM), which makes no sense for a 12:30-17:00 shift."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_rota_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Wrap date.fromisoformat in create_assignment/move_assignment (or validate work_date in Pydantic as a date) so bad input returns 400, not 500",
+    "Optionally reject assignments on dates hidden by show_weekends, or leave hidden-day assignments out of the publish snapshot",
+    "Move the toast position so it doesn't cover the AssignDrawer header",
+    "Leave Admin and Creators out of blocked-count, the shifts-per-person list and the planner staff filter (or label them)",
+    "Align the columns in the Coverage gaps list"
+  ],
+  "critical_code_review_comments": [
+    "server.py create_assignment: date.fromisoformat(body.work_date) runs before validation, so bad input gives a 500.",
+    "AssignDrawer onMove always sends confirm_limited: true. This is fine for a site-only move (the slot doesn't change), but it would skip the Limited confirmation if a move ever changed the date or period.",
+    "export endpoints and /rota/{week}/published use the latest version even when the week is back in Draft. This is intended ('last published'), and it is consistent.",
+    "The frontend uses REACT_APP_BACKEND_URL and every interactive element has a data-testid. Good."
+  ],
+  "updated_files": ["/app/backend/tests/test_rota_api.py"],
+  "success_rate": {"backend": "100% (20/20) - 1 minor 500 on malformed input found in an extra probe", "frontend": "100% of requested flows"},
+  "test_credentials": "No passwords; X-Person-Id header from GET /api/people. /app/memory/test_credentials.md only has the header template (no content) - fine for this app.",
+  "seed_data_creation": "Temporary TEST_ people (TEST_Staff One, TEST_UI Staff, TEST_Admin Added) and sites (TEST_Site, TEST_Site UI), plus test assignments and rota_weeks/rota_versions for 2026-11-30 and 2026-12-07, were all deleted by id at the end. Settings restored to 08:30-12:30 / 12:30-17:00 with show_weekends true. The DB is back to its starting state: 11 people, 4 sites, 196 availability rows, 0 assignments, 0 rota_weeks/versions. As part of the UI flows, sample staff Aisha/David were assigned temporarily and then removed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/ -q. The suite is one class (TestRotaFlow) so xdist loadscope keeps its shared state on one worker. It uses week 2026-12-07 / day 2026-12-08 and cleans up through pymongo by id. Its seed assumptions: Aisha AM available, David AM limited, Liam AM unavailable on 2026-12-08, and 2 staff not submitted for next week. Persona: localStorage sp_person; in Playwright, click pick-person-{id} instead of setting localStorage plus a hash navigation (that doesn't reload).",
+  "rca of the issue": "500 on POST /api/assignments with a bad work_date: AssignmentIn.work_date is a plain str, and create_assignment calls date.fromisoformat() before any validation, so a ValueError is raised and not handled. Fix: declare work_date as datetime.date in Pydantic (422), or try/except ValueError -> HTTPException(400)."
+}

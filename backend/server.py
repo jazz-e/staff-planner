@@ -74,6 +74,18 @@ def parse_week(week_start: str) -> date:
     return d - timedelta(days=d.weekday())
 
 
+def parse_day(s: str) -> date:
+    try:
+        return date.fromisoformat(s)
+    except ValueError:
+        raise HTTPException(400, "Invalid date")
+
+
+async def check_visible_day(d: date):
+    if d.weekday() >= 5 and not (await get_settings())["show_weekends"]:
+        raise HTTPException(400, "Weekends are hidden in the planner")
+
+
 def week_dates(monday: date, show_weekends: bool = True) -> List[str]:
     n = 7 if show_weekends else 5
     return [(monday + timedelta(days=i)).isoformat() for i in range(n)]
@@ -406,7 +418,8 @@ async def validate_slot(person_id: str, site_id: str, work_date: str, period: st
 @api.post("/assignments")
 async def create_assignment(body: AssignmentIn, actor: dict = Depends(get_actor)):
     require(actor, "admin", "creator")
-    d = date.fromisoformat(body.work_date)
+    d = parse_day(body.work_date)
+    await check_visible_day(d)
     monday = (d - timedelta(days=d.weekday())).isoformat()
     await ensure_editable(monday)
     await validate_slot(body.person_id, body.site_id, body.work_date, body.period, body.confirm_limited)
@@ -429,7 +442,8 @@ async def move_assignment(aid: str, body: MoveIn, actor: dict = Depends(get_acto
     await ensure_editable(a["week_start"])
     wd = body.work_date or a["work_date"]
     per = body.period or a["period"]
-    d = date.fromisoformat(wd)
+    d = parse_day(wd)
+    await check_visible_day(d)
     if (d - timedelta(days=d.weekday())).isoformat() != a["week_start"]:
         raise HTTPException(400, "Can only move within the same week")
     await validate_slot(a["person_id"], body.site_id, wd, per, body.confirm_limited, exclude_id=aid)
@@ -484,6 +498,7 @@ async def publish(week_start: str, body: PublishIn, actor: dict = Depends(get_ac
         raise HTTPException(400, "This rota has gaps. Enter a reason to publish anyway.")
     smap = {s["id"]: s for s in sites}
     pmap = {p["id"]: p for p in people}
+    assigns = [a for a in assigns if a["work_date"] in cov["dates"]]
     snapshot = [{"work_date": a["work_date"], "period": a["period"], "site_id": a["site_id"],
                  "site_name": smap[a["site_id"]]["name"], "site_code": smap[a["site_id"]]["code"],
                  "site_colour": smap[a["site_id"]].get("colour"), "site_order": smap[a["site_id"]]["display_order"],
@@ -621,7 +636,7 @@ async def seed():
                     for k, per in enumerate(PERIODS):
                         st = statuses[(pi + di * 2 + k) % len(statuses)]
                         rows.append({"id": str(uuid.uuid4()), "person_id": p["id"], "work_date": d, "period": per,
-                                     "status": st, "note": "Can only stay until 11:30" if st == "limited" else "",
+                                     "status": st, "note": ("Can only stay until 11:30" if per == "AM" else "Must leave by 15:30") if st == "limited" else "",
                                      "state": "submitted", "submitted_on": ts, "updated_at": ts,
                                      "week_start": wm.isoformat(), "source_week": None})
         await db.availability.insert_many(rows)

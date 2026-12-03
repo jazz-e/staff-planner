@@ -60,7 +60,7 @@ const Filters = ({ f, setF, data }) => (
       <SelectTrigger className="h-11 w-56" data-testid="filter-staff"><SelectValue /></SelectTrigger>
       <SelectContent>
         <SelectItem value="all">All staff</SelectItem>
-        {data.people.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}{p.active ? "" : " (inactive)"}</SelectItem>)}
+        {data.people.filter((p) => p.role === "staff" || data.coverage.shift_counts[p.id]).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}{p.active ? "" : " (inactive)"}</SelectItem>)}
       </SelectContent>
     </Select>
     <div className="relative">
