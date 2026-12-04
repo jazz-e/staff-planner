@@ -51,6 +51,8 @@ __pycache__/
 *pyc*
 venv/
 .venv/
+backend/build-pyinstaller/
+backend/data/
 
 # Development tools
 chainlit.md

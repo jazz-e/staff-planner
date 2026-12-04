@@ -1,0 +1,12 @@
+fastapi==0.110.1
+starlette==0.37.2
+uvicorn==0.25.0
+pydantic>=2.7
+python-dotenv>=1.0
+openpyxl>=3.1
+reportlab>=4.0
+motor>=3.7
+pymongo>=4.8
+tzdata
+mongomock-motor>=0.0.36
+pyinstaller>=6.17

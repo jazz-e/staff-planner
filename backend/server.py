@@ -12,19 +12,18 @@ from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
-from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING, IndexModel
 from pymongo.errors import DuplicateKeyError
 from starlette.middleware.cors import CORSMiddleware
 
 from exports import build_pdf, build_xlsx
+from storage import create_database
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-client = AsyncIOMotorClient(os.environ['MONGO_URL'])
-db = client[os.environ['DB_NAME']]
+client, db, embedded_store = create_database()
 LONDON = ZoneInfo("Europe/London")
 PERIODS = ["AM", "PM"]
 ROLES = ["admin", "creator", "staff"]
@@ -648,9 +647,22 @@ app.add_middleware(CORSMiddleware, allow_credentials=True,
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 
 
+if embedded_store:
+    @app.middleware("http")
+    async def persist_embedded_store(request, call_next):
+        response = await call_next(request)
+        if request.method not in ("GET", "HEAD", "OPTIONS") and response.status_code < 400:
+            await embedded_store.save()
+        return response
+
+
 @app.on_event("startup")
 async def startup():
+    if embedded_store:
+        await embedded_store.load()
     await seed()
+    if embedded_store:
+        await embedded_store.save()
     app.state.index_task = asyncio.create_task(ensure_indexes())
 
 
@@ -659,4 +671,6 @@ async def shutdown_db_client():
     app.state.index_task.cancel()
     with suppress(asyncio.CancelledError):
         await app.state.index_task
+    if embedded_store:
+        await embedded_store.save()
     client.close()

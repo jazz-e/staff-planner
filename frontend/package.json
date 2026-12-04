@@ -63,7 +63,11 @@
   "scripts": {
     "start": "craco start",
     "build": "craco build",
-    "test": "craco test"
+    "test": "craco test",
+    "backend:build": "node scripts/build-backend.js",
+    "tauri": "tauri",
+    "desktop:dev": "yarn backend:build && tauri dev",
+    "desktop:build": "yarn backend:build && tauri build"
   },
   "browserslist": {
     "production": [
@@ -83,6 +87,7 @@
     "@emergentbase/overlay": "https://assets.emergent.sh/npm/emergentbase-overlay-0.1.31.tgz",
     "@emergentbase/visual-edits": "https://assets.emergent.sh/npm/emergentbase-visual-edits-1.0.17.tgz",
     "@eslint/js": "9.23.0",
+    "@tauri-apps/cli": "2",
     "@types/lodash": "4.17.24",
     "autoprefixer": "10.4.20",
     "dotenv": "16.4.5",
