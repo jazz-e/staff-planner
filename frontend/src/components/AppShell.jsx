@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { CalendarCheck, CalendarRange, ClipboardCheck, Home, LayoutGrid, Settings, UserRound, Users } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { isManager, useSession } from "@/context/Session";
 import { RoleBadge } from "@/components/Status";
@@ -32,7 +33,7 @@ export const AppShell = () => {
             <span className="text-sm font-medium max-w-[14rem] truncate" data-testid="current-person-name">{person.name}</span>
             <RoleBadge role={person.role} />
           </div>
-          <Button variant="ghost" className="h-11" onClick={() => choose(null)} data-testid="switch-person-btn">Switch person</Button>
+          <Button variant="ghost" className="h-11" onClick={() => choose().catch(() => toast.error("Could not complete sign out."))} data-testid="switch-person-btn">Sign out</Button>
         </div>
         <nav className="mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-4 pb-2 md:px-6" aria-label="Main">
           {NAV.filter((n) => n.show(person)).map(({ to, label, Icon, id }) => (

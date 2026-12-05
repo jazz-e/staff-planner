@@ -18,8 +18,9 @@ const Guard = ({ allow, children }) => {
 };
 
 const Root = () => {
-  const { ready, person } = useSession();
+  const { ready, person, error } = useSession();
   if (!ready) return <div className="p-8 text-slate-500" data-testid="app-loading">Loading…</div>;
+  if (error) return <div role="alert" className="p-8 text-red-700">{error}</div>;
   if (!person) return <PersonPicker />;
   return (
     <Routes>

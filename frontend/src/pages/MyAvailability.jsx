@@ -54,6 +54,7 @@ const SlotRow = ({ date, period, value, onChange, disabled, settings }) => (
 
 export default function MyAvailability() {
   const { person, week, settings } = useSession();
+  const readOnly = person.role === "viewer";
   const [slots, setSlots] = useState({});
   const [rows, setRows] = useState([]);
   const [busy, setBusy] = useState(null);
@@ -120,15 +121,18 @@ export default function MyAvailability() {
   return (
     <div>
       <PageHeader title="My Availability" subtitle={`Week commencing ${fmtDate(week)} · ${state}${submittedOn ? ` on ${fmtDateTime(submittedOn)}` : ""}`}>
-        <Button variant="outline" className="h-11" onClick={copyLast} disabled={!editable.length} data-testid="copy-last-week-btn"><Copy className="mr-2 h-4 w-4" />Copy last week</Button>
-        <Button variant="outline" className="h-11" onClick={() => setConfirm("clear")} disabled={!editable.length} data-testid="clear-week-btn"><Eraser className="mr-2 h-4 w-4" />Clear week</Button>
-        <Button variant="outline" className="h-11" onClick={() => save(false)} disabled={!!busy || !editable.length} data-testid="save-draft-btn">
-          {busy === "draft" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Save draft
-        </Button>
-        <Button className="h-11" onClick={() => setConfirm("submit")} disabled={!!busy || !editable.length} data-testid="submit-availability-btn">
-          {busy === "submit" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}Submit
-        </Button>
+        {!readOnly && <>
+          <Button variant="outline" className="h-11" onClick={copyLast} disabled={!editable.length} data-testid="copy-last-week-btn"><Copy className="mr-2 h-4 w-4" />Copy last week</Button>
+          <Button variant="outline" className="h-11" onClick={() => setConfirm("clear")} disabled={!editable.length} data-testid="clear-week-btn"><Eraser className="mr-2 h-4 w-4" />Clear week</Button>
+          <Button variant="outline" className="h-11" onClick={() => save(false)} disabled={!!busy || !editable.length} data-testid="save-draft-btn">
+            {busy === "draft" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Save draft
+          </Button>
+          <Button className="h-11" onClick={() => setConfirm("submit")} disabled={!!busy || !editable.length} data-testid="submit-availability-btn">
+            {busy === "submit" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}Submit
+          </Button>
+        </>}
       </PageHeader>
+      {readOnly && <p className="mb-4 rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900" data-testid="availability-view-only">Viewer account: you can view your availability but cannot change it.</p>}
       {!editable.length && <p className="mb-4 rounded-lg border bg-slate-100 p-4 text-sm text-slate-700" data-testid="availability-past-week">This week is in the past and can't be changed.</p>}
       <div className="grid gap-4 lg:grid-cols-2">
         {dates.map((d) => (
@@ -138,7 +142,7 @@ export default function MyAvailability() {
             </h2>
             <div className="divide-y">
               {["AM", "PM"].map((p) => (
-                <SlotRow key={p} date={d} period={p} settings={settings} value={slots[`${d}|${p}`]} disabled={d < today} onChange={(v) => set(`${d}|${p}`, v)} />
+                <SlotRow key={p} date={d} period={p} settings={settings} value={slots[`${d}|${p}`]} disabled={readOnly || d < today} onChange={(v) => set(`${d}|${p}`, v)} />
               ))}
             </div>
           </section>

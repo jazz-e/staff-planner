@@ -27,9 +27,9 @@ const ActionCard = ({ to, Icon, title, text, id }) => (
   </Link>
 );
 
-const buildAlerts = (o, mgr) => {
+const buildAlerts = (o, mgr, readOnly) => {
   const a = [];
-  if (o.my_availability_state !== "submitted")
+  if (!readOnly && o.my_availability_state !== "submitted")
     a.push(["amber", o.my_availability_state === "draft" ? "Your availability for this week is saved as a draft but not submitted." : "You haven't entered availability for this week.", "alert-my-availability"]);
   if (mgr) {
     if (o.gaps) a.push(["red", `${o.gaps} coverage gap${o.gaps > 1 ? "s" : ""} in this week's rota.`, "alert-gaps"]);
@@ -43,6 +43,7 @@ export default function HomePage() {
   const { person, week } = useSession();
   const [o, setO] = useState(null);
   const mgr = isManager(person);
+  const readOnly = person.role === "viewer";
   useEffect(() => {
     api.get(`/overview/${week}`).then((r) => setO(r.data));
   }, [week, person.id]);
@@ -58,7 +59,7 @@ export default function HomePage() {
             <p className="text-sm text-slate-600" data-testid="home-published-info">Published by {o.rota.published_by} on {fmtDateTime(o.rota.published_on)}</p>
           )}
           <div className="space-y-2" data-testid="home-alerts">
-            {buildAlerts(o, mgr).map(([tone, text, id]) => <Alert key={id} tone={tone} testid={id}>{text}</Alert>)}
+            {buildAlerts(o, mgr, readOnly).map(([tone, text, id]) => <Alert key={id} tone={tone} testid={id}>{text}</Alert>)}
           </div>
           {mgr && (
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -71,7 +72,7 @@ export default function HomePage() {
             </div>
           )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <ActionCard id="availability" to="/availability" Icon={CalendarCheck} title="Submit availability" text="Set your AM and PM availability for the week." />
+            <ActionCard id="availability" to="/availability" Icon={CalendarCheck} title={readOnly ? "View availability" : "Submit availability"} text={readOnly ? "Review your availability for the week." : "Set your AM and PM availability for the week."} />
             <ActionCard id="rota" to="/rota" Icon={CalendarRange} title="View my rota" text={o.has_published ? `${o.my_published_shifts} shift(s) for you this week.` : "Not published yet."} />
             {mgr && <ActionCard id="planner" to="/planner" Icon={LayoutGrid} title="Open planner" text="Assign staff to sites for each AM and PM slot." />}
             {mgr && <ActionCard id="coverage" to="/coverage" Icon={Users} title="Coverage dashboard" text="Gaps, over-staffing and unused available staff." />}

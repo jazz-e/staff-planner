@@ -1,6 +1,7 @@
 # Shift Planner / Staff rota API regression tests
 import io
 import os
+import secrets
 import pytest
 import requests
 from dotenv import load_dotenv
@@ -8,20 +9,43 @@ from pymongo import MongoClient
 
 load_dotenv("/app/frontend/.env")
 load_dotenv("/app/backend/.env")
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
 API = f"{BASE_URL}/api"
 WEEK = "2026-12-07"  # next week (seeded submitted availability)
 DAY = "2026-12-08"   # Tue
 
 
+TOKENS = {}
+TEST_PASSWORD = secrets.token_urlsafe(24)
+
+
 def H(pid):
-    return {"X-Person-Id": pid}
+    return {"Authorization": f"Bearer {TOKENS[pid]}"}
+
+
+def provision(pid, admin):
+    response = requests.put(f"{API}/people/{pid}/password", headers=H(admin), json={"password": TEST_PASSWORD})
+    assert response.status_code == 200, response.text
+    response = requests.post(f"{API}/auth/login", json={"person_id": pid, "password": TEST_PASSWORD})
+    assert response.status_code == 200, response.text
+    TOKENS[pid] = response.json()["token"]
 
 
 @pytest.fixture(scope="module")
 def ctx():
-    people = requests.get(f"{API}/people").json()
-    sites = requests.get(f"{API}/sites").json()
+    if not BASE_URL or os.environ.get("STAFF_PLANNER_TEST_RESET_PASSWORDS") != "1":
+        pytest.skip("Set REACT_APP_BACKEND_URL and STAFF_PLANNER_TEST_RESET_PASSWORDS=1 for an isolated test deployment")
+    admin_password = os.environ.get("STAFF_PLANNER_TEST_ADMIN_PASSWORD")
+    if not admin_password:
+        pytest.skip("Set STAFF_PLANNER_TEST_ADMIN_PASSWORD for the isolated test administrator")
+    profiles = requests.get(f"{API}/auth/profiles").json()
+    admin = next(p for p in profiles["profiles"] if p["role"] == "admin")["id"]
+    endpoint = "setup" if profiles["setup_required"] else "login"
+    response = requests.post(f"{API}/auth/{endpoint}", json={"person_id": admin, "password": admin_password})
+    assert response.status_code == 200, response.text
+    TOKENS[admin] = response.json()["token"]
+    people = requests.get(f"{API}/people", headers=H(admin)).json()
+    sites = requests.get(f"{API}/sites", headers=H(admin)).json()
     c = {
         "admin": next(p for p in people if p["role"] == "admin" and p["active"])["id"],
         "creator": next(p for p in people if p["role"] == "creator" and p["active"])["id"],
@@ -29,6 +53,13 @@ def ctx():
         "sites": {s["code"]: s["id"] for s in sites},
         "created_people": [], "created_sites": [], "assign_ids": [],
     }
+    viewer = requests.post(f"{API}/people", headers=H(c["admin"]), json={"name": "TEST_Viewer", "role": "viewer"})
+    assert viewer.status_code == 200
+    c["viewer"] = viewer.json()["id"]
+    c["created_people"].append(c["viewer"])
+    provision(c["viewer"], admin)
+    provision(c["creator"], admin)
+    provision(c["people"]["Aisha Khan"], admin)
     yield c
     # cleanup only what we created
     db = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
@@ -36,6 +67,8 @@ def ctx():
         db.assignments.delete_one({"id": aid})
     for pid in c["created_people"]:
         db.availability.delete_many({"person_id": pid})
+        db.auth_credentials.delete_many({"person_id": pid})
+        db.auth_sessions.delete_many({"person_id": pid})
         db.people.delete_one({"id": pid})
     for sid in c["created_sites"]:
         db.sites.delete_one({"id": sid})
@@ -48,10 +81,10 @@ def ctx():
 # --- auth / roles
 class TestRotaFlow:  # single class so xdist loadscope keeps shared state on one worker
     def test_people_roles(self, ctx):
-        roles = {p["role"] for p in requests.get(f"{API}/people").json()}
-        assert roles == {"admin", "creator", "staff"}
+        roles = {p["role"] for p in requests.get(f"{API}/people", headers=H(ctx["admin"])).json()}
+        assert roles == {"admin", "creator", "staff", "viewer"}
 
-    def test_no_header_401(self):
+    def test_no_header_401(self, ctx):
         assert requests.get(f"{API}/planner/{WEEK}").status_code == 401
 
     def test_staff_planner_403(self, ctx):
@@ -62,6 +95,23 @@ class TestRotaFlow:  # single class so xdist loadscope keeps shared state on one
         r = requests.post(f"{API}/people", headers=H(ctx["people"]["Aisha Khan"]), json={"name": "TEST_x"})
         assert r.status_code == 403
 
+    def test_viewer_is_read_only_and_limited_to_own_data(self, ctx):
+        viewer = ctx["viewer"]
+        own = requests.get(f"{API}/availability", headers=H(viewer),
+                           params={"week": WEEK, "person_id": viewer})
+        assert own.status_code == 200
+        other = requests.get(f"{API}/availability", headers=H(viewer),
+                             params={"week": WEEK, "person_id": ctx["people"]["Aisha Khan"]})
+        assert other.status_code == 403
+        save = requests.put(f"{API}/availability/week", headers=H(viewer),
+                            json={"person_id": viewer, "week_start": WEEK, "slots": []})
+        assert save.status_code == 403
+        assert requests.get(f"{API}/planner/{WEEK}", headers=H(viewer)).status_code == 403
+        published = requests.get(f"{API}/rota/{WEEK}/published", headers=H(viewer)).json()
+        if published.get("published"):
+            assert all(a["person_id"] == viewer for a in published["assignments"])
+        assert requests.get(f"{API}/rota/{WEEK}/export.xlsx", headers=H(viewer)).status_code == 403
+
 
 # --- admin people/sites/settings
     # admin people/sites/settings
@@ -69,11 +119,12 @@ class TestRotaFlow:  # single class so xdist loadscope keeps shared state on one
         r = requests.post(f"{API}/people", headers=H(ctx["admin"]), json={"name": "TEST_Staff One", "role": "staff"})
         assert r.status_code == 200
         p = r.json(); ctx["created_people"].append(p["id"]); ctx["test_staff"] = p["id"]
+        provision(p["id"], ctx["admin"])
         body = {**{k: p[k] for k in ("name", "email", "role", "staff_ref", "default_site_id", "active", "can_work_reception", "notes")},
                 "can_work_reception": True, "default_site_id": ctx["sites"]["TP"]}
         r = requests.put(f"{API}/people/{p['id']}", headers=H(ctx["admin"]), json=body)
         assert r.status_code == 200 and r.json()["can_work_reception"] is True
-        got = [x for x in requests.get(f"{API}/people").json() if x["id"] == p["id"]][0]
+        got = [x for x in requests.get(f"{API}/people", headers=H(ctx["admin"])).json() if x["id"] == p["id"]][0]
         assert got["default_site_id"] == ctx["sites"]["TP"]
 
     def test_create_edit_site(self, ctx):

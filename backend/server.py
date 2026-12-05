@@ -1,7 +1,11 @@
 import asyncio
+import hashlib
+import hmac
 import io
 import logging
 import os
+import secrets
+import time
 import uuid
 from contextlib import suppress
 from datetime import date, datetime, timedelta, timezone
@@ -10,7 +14,7 @@ from typing import List, Literal, Optional
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING, IndexModel
@@ -26,7 +30,8 @@ load_dotenv(ROOT_DIR / '.env')
 client, db, embedded_store = create_database()
 LONDON = ZoneInfo("Europe/London")
 PERIODS = ["AM", "PM"]
-ROLES = ["admin", "creator", "staff"]
+ROLES = ["admin", "creator", "staff", "viewer"]
+login_attempts: dict[str, list[float]] = {}
 
 INDEXES: dict[str, list[IndexModel]] = {
     "people": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
@@ -94,7 +99,7 @@ def week_dates(monday: date, show_weekends: bool = True) -> List[str]:
 class PersonIn(BaseModel):
     name: str = Field(min_length=1)
     email: str = ""
-    role: Literal["admin", "creator", "staff"] = "staff"
+    role: Literal["admin", "creator", "staff", "viewer"] = "staff"
     staff_ref: str = ""
     default_site_id: Optional[str] = None
     active: bool = True
@@ -155,11 +160,54 @@ class PublishIn(BaseModel):
     gap_reason: str = ""
 
 
+class CredentialsIn(BaseModel):
+    person_id: str
+    password: str = Field(min_length=12, max_length=1024)
+
+
+class PasswordIn(BaseModel):
+    password: str = Field(min_length=12, max_length=1024)
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), 600_000)
+    return f"{salt}${digest.hex()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    salt, digest = stored.split("$", 1)
+    actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), 600_000)
+    return hmac.compare_digest(actual.hex(), digest)
+
+
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+async def new_session(person_id: str, password_hash: str) -> dict:
+    token = secrets.token_urlsafe(32)
+    expires = (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat()
+    await db.auth_sessions.delete_many({"expires": {"$lte": now_iso()}})
+    await db.auth_sessions.insert_one({
+        "_id": token_hash(token), "person_id": person_id, "expires": expires,
+        "credential_version": token_hash(password_hash),
+    })
+    return {"token": token, "person_id": person_id}
+
+
 # ---------- actor ----------
-async def get_actor(x_person_id: Optional[str] = Header(None)) -> dict:
-    if not x_person_id:
-        raise HTTPException(401, "Choose a person first")
-    person = await db.people.find_one({"id": x_person_id, "active": True}, {"_id": 0})
+async def get_actor(authorization: Optional[str] = Header(None)) -> dict:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(401, "Sign in first")
+    token = authorization[7:]
+    session = await db.auth_sessions.find_one({"_id": token_hash(token), "expires": {"$gt": now_iso()}})
+    if not session:
+        raise HTTPException(401, "Session expired or invalid")
+    credential = await db.auth_credentials.find_one({"person_id": session["person_id"]})
+    if not credential or session.get("credential_version") != token_hash(credential["password_hash"]):
+        raise HTTPException(401, "Session expired or invalid")
+    person = await db.people.find_one({"id": session["person_id"], "active": True}, {"_id": 0})
     if not person:
         raise HTTPException(401, "Person not found or inactive")
     return person
@@ -175,9 +223,71 @@ async def get_settings() -> dict:
     return s
 
 
+@api.get("/auth/profiles")
+async def auth_profiles():
+    profiles = await db.people.find({"active": True}, {"_id": 0, "id": 1, "name": 1, "role": 1}).sort("name", 1).to_list(1000)
+    return {"profiles": profiles, "setup_required": not bool(await db.auth_credentials.find_one({"_id": "bootstrap"}))}
+
+
+@api.post("/auth/setup")
+async def auth_setup(body: CredentialsIn):
+    person = await db.people.find_one({"id": body.person_id, "role": "admin", "active": True})
+    if not person:
+        raise HTTPException(400, "Choose an active administrator")
+    password_hash = await asyncio.to_thread(hash_password, body.password)
+    try:
+        await db.auth_credentials.insert_one({"_id": "bootstrap", "person_id": body.person_id, "password_hash": password_hash})
+    except DuplicateKeyError:
+        raise HTTPException(409, "Administrator setup is already complete")
+    return await new_session(body.person_id, password_hash)
+
+
+@api.post("/auth/login")
+async def auth_login(body: CredentialsIn, request: Request):
+    now = time.monotonic()
+    for key in list(login_attempts):
+        login_attempts[key] = [attempt for attempt in login_attempts[key] if now - attempt < 60]
+        if not login_attempts[key]:
+            del login_attempts[key]
+    client_ip = request.client.host if request.client else "unknown"
+    attempts = login_attempts.setdefault(client_ip, [])
+    if len(attempts) >= 20:
+        raise HTTPException(429, "Too many sign-in attempts. Try again in a minute.")
+    attempts.append(now)
+    credential = await db.auth_credentials.find_one({"person_id": body.person_id})
+    person = await db.people.find_one({"id": body.person_id, "active": True})
+    if not credential or not person or not await asyncio.to_thread(verify_password, body.password, credential["password_hash"]):
+        raise HTTPException(401, "Invalid profile or password")
+    return await new_session(body.person_id, credential["password_hash"])
+
+
+@api.get("/auth/me")
+async def auth_me(actor: dict = Depends(get_actor)):
+    return actor
+
+
+@api.post("/auth/logout")
+async def auth_logout(authorization: str = Header(...), actor: dict = Depends(get_actor)):
+    await db.auth_sessions.delete_one({"_id": token_hash(authorization[7:])})
+    return {"ok": True}
+
+
+@api.put("/people/{pid}/password")
+async def set_person_password(pid: str, body: PasswordIn, actor: dict = Depends(get_actor)):
+    require(actor, "admin")
+    if not await db.people.find_one({"id": pid}):
+        raise HTTPException(404, "Person not found")
+    password_hash = await asyncio.to_thread(hash_password, body.password)
+    await db.auth_credentials.update_one(
+        {"person_id": pid}, {"$set": {"password_hash": password_hash}, "$setOnInsert": {"_id": pid}}, upsert=True
+    )
+    await db.auth_sessions.delete_many({"person_id": pid})
+    return {"ok": True}
+
+
 # ---------- people / sites / settings ----------
 @api.get("/people")
-async def list_people():
+async def list_people(actor: dict = Depends(get_actor)):
     return await db.people.find({}, {"_id": 0}).sort([("role", 1), ("name", 1)]).to_list(1000)
 
 
@@ -204,7 +314,7 @@ async def update_person(pid: str, body: PersonIn, actor: dict = Depends(get_acto
 
 
 @api.get("/sites")
-async def list_sites():
+async def list_sites(actor: dict = Depends(get_actor)):
     return await db.sites.find({}, {"_id": 0}).sort("display_order", 1).to_list(200)
 
 
@@ -231,7 +341,7 @@ async def update_site(sid: str, body: SiteIn, actor: dict = Depends(get_actor)):
 
 
 @api.get("/settings")
-async def read_settings():
+async def read_settings(actor: dict = Depends(get_actor)):
     return await get_settings()
 
 
@@ -255,6 +365,8 @@ async def get_availability(week: str, person_id: str, actor: dict = Depends(get_
 
 @api.put("/availability/week")
 async def save_availability(body: AvailabilityWeekIn, actor: dict = Depends(get_actor)):
+    if actor["role"] == "viewer":
+        raise HTTPException(403, "Viewer accounts cannot edit availability")
     if body.person_id != actor["id"]:
         raise HTTPException(403, "You can only edit your own availability")
     monday = parse_week(body.week_start)
@@ -547,9 +659,14 @@ async def published_rota(week_start: str, actor: dict = Depends(get_actor)):
     wk, rota, v = await latest_published(week_start)
     if not v:
         return {"week_start": wk, "published": False, "status": (rota or {}).get("status", "draft")}
+    assignments = v["snapshot"]
+    changes = v["changes"]
+    if actor["role"] == "viewer":
+        assignments = [assignment for assignment in assignments if assignment["person_id"] == actor["id"]]
+        changes = []
     return {"week_start": wk, "published": True, "status": rota["status"], "version": v["version"],
-            "published_on": v["published_on"], "published_by": v["published_by"], "changes": v["changes"],
-            "assignments": v["snapshot"], "settings": v["settings"]}
+            "published_on": v["published_on"], "published_by": v["published_by"], "changes": changes,
+            "assignments": assignments, "settings": v["settings"]}
 
 
 async def export_data(week_start: str):
@@ -569,6 +686,8 @@ async def export_data(week_start: str):
 
 @api.get("/rota/{week_start}/export.xlsx")
 async def export_xlsx(week_start: str, actor: dict = Depends(get_actor)):
+    if actor["role"] == "viewer":
+        raise HTTPException(403, "Viewer accounts cannot export the full rota")
     wk, v, dates, sites = await export_data(week_start)
     data = build_xlsx(wk, v, dates, sites)
     return StreamingResponse(io.BytesIO(data), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -577,6 +696,8 @@ async def export_xlsx(week_start: str, actor: dict = Depends(get_actor)):
 
 @api.get("/rota/{week_start}/export.pdf")
 async def export_pdf(week_start: str, actor: dict = Depends(get_actor)):
+    if actor["role"] == "viewer":
+        raise HTTPException(403, "Viewer accounts cannot export the full rota")
     wk, v, dates, sites = await export_data(week_start)
     data = build_pdf(wk, v, dates, sites)
     return StreamingResponse(io.BytesIO(data), media_type="application/pdf",
@@ -604,6 +725,32 @@ SEED_PEOPLE = [
     ("Sample Staff – Oliver Scott", "sample.staff7@example.com", "staff", True),
     ("Sample Staff – Sophie Green", "sample.staff8@example.com", "staff", True),
 ]
+DEFAULT_LOCAL_ACCOUNTS = [
+    ("staff-planner-default-admin", "Admin", "admin"),
+    ("staff-planner-default-viewer", "Viewer", "viewer"),
+]
+
+
+async def ensure_local_default_accounts():
+    for account_id, name, role in DEFAULT_LOCAL_ACCOUNTS:
+        existing = await db.people.find_one({"default_account": role}, {"_id": 0})
+        if not existing and role == "admin":
+            existing = await db.people.find_one(
+                {"name": "Richard Johnson", "email": "richardjohnson@halesowen.ac.uk", "role": "admin"},
+                {"_id": 0},
+            )
+            if existing:
+                await db.people.update_one(
+                    {"id": existing["id"]},
+                    {"$set": {"name": name, "email": "", "default_account": role}},
+                )
+                continue
+        if not existing:
+            await db.people.insert_one({
+                "id": account_id, "name": name, "email": "", "role": role, "staff_ref": "",
+                "default_site_id": None, "active": True, "can_work_reception": False, "notes": "",
+                "is_sample": False, "default_account": role, "created_at": now_iso(),
+            })
 
 
 async def seed():
@@ -616,7 +763,8 @@ async def seed():
     if await db.people.count_documents({}) == 0:
         sites = await db.sites.find({}, {"_id": 0}).sort("display_order", 1).to_list(10)
         docs = []
-        for i, (name, email, role, sample) in enumerate(SEED_PEOPLE):
+        seed_people = [person for person in SEED_PEOPLE if not (embedded_store and person[2] == "admin")]
+        for i, (name, email, role, sample) in enumerate(seed_people):
             docs.append({"id": str(uuid.uuid4()), "name": name, "email": email, "role": role, "staff_ref": "",
                          "default_site_id": sites[i % len(sites)]["id"] if role == "staff" else None, "active": True,
                          "can_work_reception": i % 2 == 0, "notes": "", "is_sample": sample, "created_at": now_iso()})
@@ -639,6 +787,8 @@ async def seed():
                                      "state": "submitted", "submitted_on": ts, "updated_at": ts,
                                      "week_start": wm.isoformat(), "source_week": None})
         await db.availability.insert_many(rows)
+    if embedded_store:
+        await ensure_local_default_accounts()
 
 
 app.include_router(api)

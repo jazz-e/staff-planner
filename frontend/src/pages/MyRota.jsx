@@ -74,7 +74,7 @@ export default function MyRota() {
   return (
     <div>
       <PageHeader title="My Rota" subtitle={`Week commencing ${fmtDate(week)}`}>
-        {data?.published && <ExportButtons week={week} version={data.version} />}
+        {data?.published && person.role !== "viewer" && <ExportButtons week={week} version={data.version} />}
       </PageHeader>
       {data && !data.published && (
         <div className="flex items-center gap-3 rounded-lg border bg-white p-6 text-slate-600" data-testid="rota-not-published">
@@ -86,11 +86,11 @@ export default function MyRota() {
           <div className="flex flex-wrap items-center gap-4">
             <RotaStatusPill rota={{ status: "published", version: data.version }} />
             <span className="text-sm text-slate-600">{data.status !== "published" ? "Last published" : "Published"} by {data.published_by} on {fmtDateTime(data.published_on)}</span>
-            <div className="ml-auto flex items-center gap-3">
+            {person.role !== "viewer" && <div className="ml-auto flex items-center gap-3">
               <Label htmlFor="full-rota" className="text-sm">My shifts</Label>
               <Switch id="full-rota" checked={full} onCheckedChange={setFull} data-testid="full-rota-toggle" />
               <Label htmlFor="full-rota" className="text-sm">Full rota</Label>
-            </div>
+            </div>}
           </div>
           {data.status !== "published" && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" data-testid="rota-being-updated">The rota is being updated. You're seeing the last published version (v{data.version}).</p>

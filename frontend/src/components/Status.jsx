@@ -49,8 +49,8 @@ export const RotaStatusPill = ({ rota }) => {
   );
 };
 
-const ROLE = { admin: "bg-slate-900 text-white", creator: "bg-teal-700 text-white", staff: "bg-slate-200 text-slate-800" };
-export const ROLE_LABEL = { admin: "Admin", creator: "Creator", staff: "Staff" };
+const ROLE = { admin: "bg-slate-900 text-white", creator: "bg-teal-700 text-white", staff: "bg-slate-200 text-slate-800", viewer: "bg-sky-100 text-sky-800" };
+export const ROLE_LABEL = { admin: "Admin", creator: "Creator", staff: "Staff", viewer: "Viewer" };
 
 export const RoleBadge = ({ role }) => (
   <span className={cn(pill, ROLE[role])} data-testid="role-badge">{ROLE_LABEL[role]}</span>

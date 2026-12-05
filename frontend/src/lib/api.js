@@ -1,6 +1,6 @@
 import axios from "axios";
 
-export const PERSON_KEY = "sp_person";
+export const TOKEN_KEY = "sp_session";
 
 // Tauri injects window.__BACKEND_URL__ for the bundled local backend.
 const BACKEND_URL = window.__BACKEND_URL__ || process.env.REACT_APP_BACKEND_URL;
@@ -8,8 +8,8 @@ const BACKEND_URL = window.__BACKEND_URL__ || process.env.REACT_APP_BACKEND_URL;
 export const api = axios.create({ baseURL: `${BACKEND_URL}/api` });
 
 api.interceptors.request.use((c) => {
-  const id = localStorage.getItem(PERSON_KEY);
-  if (id) c.headers["X-Person-Id"] = id;
+  const token = sessionStorage.getItem(TOKEN_KEY);
+  if (token) c.headers.Authorization = `Bearer ${token}`;
   return c;
 });
 
